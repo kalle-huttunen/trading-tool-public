@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+:root[data-theme="dark"] {
+  --color-surface: 15 23 42;
+  --color-surface-raised: 30 41 59;
+  --color-surface-sunken: 2 6 23;
+  --color-border: 51 65 85;
+  --color-border-subtle: 30 41 59;
+  --color-text: 226 232 240;
+  --color-text-muted: 148 163 184;
+  --color-text-faint: 100 116 139;
+  --color-accent: 52 211 153;
+  --color-accent-fg: 6 78 59;
+  --color-positive: 52 211 153;
+  --color-warning: 250 204 21;
+  --color-negative: 248 113 113;
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --color-surface: 255 255 255;
+  --color-surface-raised: 248 250 252;
+  --color-surface-sunken: 241 245 249;
+  --color-border: 203 213 225;
+  --color-border-subtle: 226 232 240;
+  --color-text: 15 23 42;
+  --color-text-muted: 71 85 105;
+  --color-text-faint: 100 116 139;
+  --color-accent: 5 150 105;
+  --color-accent-fg: 240 253 244;
+  --color-positive: 5 150 105;
+  --color-warning: 161 98 7;
+  --color-negative: 220 38 38;
+
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface-sunken text-text font-sans antialiased;
+}
