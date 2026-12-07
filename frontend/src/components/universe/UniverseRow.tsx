@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../Button";
 import { useRemoveTicker } from "../../api/hooks/useUniverse";
 import { ApiError } from "../../api/_base";
 import type { UniverseEntry } from "../../types/system";
@@ -64,35 +65,46 @@ export function UniverseRow({ market, entry }: Props) {
 
   return (
     <>
-      <tr data-testid={`universe-row-${entry.ticker}`} className="border-t border-border-subtle">
-        <td className="px-3 py-2 text-text">{entry.ticker}</td>
-        <td className="px-3 py-2 text-right text-text-muted">{entry.bar_count}</td>
-        <td className="px-3 py-2 text-text-muted">{entry.last_ingest_at ?? "—"}</td>
+      <tr
+        data-testid={`universe-row-${entry.ticker}`}
+        className="border-t border-border-subtle"
+      >
+        <td className="px-3 py-2 text-text font-mono font-medium">
+          {entry.ticker}
+        </td>
+        <td className="px-3 py-2 text-right text-text-muted">
+          {entry.bar_count}
+        </td>
+        <td className="px-3 py-2 text-text-muted">
+          {entry.last_ingest_at ?? "—"}
+        </td>
         <td className="px-3 py-2 text-text-muted">
           {entry.used_by.join(", ") || "—"}
         </td>
         <td className="px-3 py-2 text-right">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => setConfirming(true)}
             disabled={!entry.allow_remove}
             title={usedByLabel}
-            className="px-2 py-1 rounded border border-border-subtle text-text-muted hover:bg-bg disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-2 py-1 text-xs"
           >
             Remove
-          </button>
+          </Button>
         </td>
       </tr>
       {confirming && (
-        <tr>
-          <td colSpan={5} className="bg-bg p-4">
+        <tr className="border-t border-border-subtle">
+          <td colSpan={5} className="bg-surface-raised p-4">
             <div
               className="space-y-3"
               role="dialog"
               aria-label="confirm remove"
             >
-              <p className="text-text">
-                Confirm remove <span className="font-semibold">{entry.ticker}</span>
+              <p className="text-text text-sm">
+                Confirm remove{" "}
+                <span className="font-semibold font-mono">{entry.ticker}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 <input
@@ -100,41 +112,41 @@ export function UniverseRow({ market, entry }: Props) {
                   aria-label="who"
                   value={changedBy}
                   onChange={(e) => setChangedBy(e.target.value)}
-                  className="bg-surface border border-border-subtle rounded px-2 py-1 text-text w-48"
+                  className="bg-surface border border-border-subtle rounded-md px-2.5 py-1.5 text-sm text-text w-48"
                 />
                 <input
                   placeholder="Reason"
                   aria-label="reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="bg-surface border border-border-subtle rounded px-2 py-1 text-text w-72"
+                  className="bg-surface border border-border-subtle rounded-md px-2.5 py-1.5 text-sm text-text w-72"
                 />
               </div>
               <div className="flex gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="danger"
                   onClick={submit}
                   disabled={
                     mutation.isPending ||
                     !changedBy.trim() ||
                     !reason.trim()
                   }
-                  className="px-3 py-1 rounded bg-danger text-bg disabled:opacity-50"
                 >
                   {mutation.isPending ? "Removing…" : "Confirm remove"}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => {
                     setConfirming(false);
                     setError(null);
                   }}
-                  className="px-3 py-1 rounded border border-border-subtle text-text-muted"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
-              {error && <p className="text-sm text-danger">{error}</p>}
+              {error && <p className="text-sm text-negative">{error}</p>}
             </div>
           </td>
         </tr>

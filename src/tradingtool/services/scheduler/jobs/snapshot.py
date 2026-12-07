@@ -208,6 +208,17 @@ async def _snapshot_strategy(
             loss_pct = abs(pnl_day) / prior_equity
             if loss_pct > Decimal(str(cls.risk.max_daily_loss_pct)):
                 strategy_row.status = "halted"
+                from tradingtool.services.strategies_service import record_halt_reason
+
+                await record_halt_reason(
+                    session,
+                    strategy_name=strategy_row.name,
+                    reason=(
+                        f"daily loss {float(loss_pct):.2%} exceeded cap "
+                        f"{cls.risk.max_daily_loss_pct:.2%}"
+                    ),
+                    by="eod_snapshot",
+                )
                 await session.flush()
                 logger.warning(
                     "eod_snapshot_auto_halt strategy=%s loss_pct=%.4f cap=%.4f",

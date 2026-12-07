@@ -15,12 +15,23 @@ from tradingtool.services import runtime_settings_service as svc
 
 
 def test_writable_keys_constant() -> None:
-    assert frozenset({"live_trading_enabled", "system_max_live_strategies"}) == svc.WRITABLE_KEYS
+    assert (
+        frozenset(
+            {
+                "live_trading_enabled",
+                "live_kill_engaged",
+                "system_max_live_strategies",
+            }
+        )
+        == svc.WRITABLE_KEYS
+    )
 
 
 def test_wrap_value_bool_key() -> None:
     assert svc._wrap_value("live_trading_enabled", True) == {"enabled": True}
     assert svc._wrap_value("live_trading_enabled", False) == {"enabled": False}
+    assert svc._wrap_value("live_kill_engaged", True) == {"engaged": True}
+    assert svc._wrap_value("live_kill_engaged", False) == {"engaged": False}
 
 
 def test_wrap_value_int_key() -> None:
@@ -36,6 +47,8 @@ def test_wrap_value_rejects_unknown_key() -> None:
 def test_validate_value_type_bool_key_rejects_int() -> None:
     with pytest.raises(TypeError, match="requires bool"):
         svc._validate_value_type("live_trading_enabled", 1)
+    with pytest.raises(TypeError, match="requires bool"):
+        svc._validate_value_type("live_kill_engaged", 1)
 
 
 def test_validate_value_type_int_key_rejects_bool() -> None:

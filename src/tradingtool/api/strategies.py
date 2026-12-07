@@ -19,6 +19,7 @@ from tradingtool.schemas.strategies import (
     StrategyActivityItem,
     StrategyCriteriaResponse,
     StrategyDetail,
+    StrategyDriftResponse,
     StrategyEquityOverlay,
     StrategyListItem,
     StrategyPositionRow,
@@ -31,6 +32,7 @@ from tradingtool.services.strategies_service import (
     get_strategy_activity,
     get_strategy_criteria,
     get_strategy_detail,
+    get_strategy_drift,
     get_strategy_equity,
     get_strategy_positions,
     halt_strategy,
@@ -59,6 +61,16 @@ async def strategy_detail(strategy_name: str, session: SessionDep) -> StrategyDe
 @router.get("/{strategy_name}/equity", response_model=StrategyEquityOverlay)
 async def strategy_equity(strategy_name: str, session: SessionDep) -> StrategyEquityOverlay:
     return await get_strategy_equity(session=session, strategy_name=strategy_name)
+
+
+@router.get("/{strategy_name}/drift", response_model=StrategyDriftResponse)
+async def strategy_drift(strategy_name: str, session: SessionDep) -> StrategyDriftResponse:
+    try:
+        return await get_strategy_drift(session=session, strategy_name=strategy_name)
+    except StrategyNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except StrategyStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/{strategy_name}/positions", response_model=list[StrategyPositionRow])

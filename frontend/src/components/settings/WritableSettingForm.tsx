@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 
-import { AcknowledgeModal, type AcknowledgeModalVariant } from "./AcknowledgeModal";
+import {
+  AcknowledgeModal,
+  type AcknowledgeModalVariant,
+} from "./AcknowledgeModal";
 import { useUpdateSetting } from "../../api/hooks/useSystem";
 import { Card } from "../Card";
 import { Button } from "../Button";
 import type { WritableSettingKey } from "../../api/system";
+import { formatUtcTimestamp } from "../../lib/format";
 
 const LS_KEY = "settings.changed_by";
 
@@ -12,8 +16,9 @@ type Props = {
   settingKey: WritableSettingKey;
   kind: "bool" | "int";
   label: string;
+  checkboxLabel?: string;
   description: string;
-  currentValue: string; // "true" | "false" | "<int>"
+  currentValue: string;
   effectiveSource: "env" | "system_settings";
   updatedBy: string | null;
   updatedAt: string | null;
@@ -33,6 +38,7 @@ export function WritableSettingForm({
   settingKey,
   kind,
   label,
+  checkboxLabel,
   description,
   currentValue,
   effectiveSource,
@@ -42,12 +48,19 @@ export function WritableSettingForm({
   const mutation = useUpdateSetting();
   const initialBool = currentValue === "true";
   const initialInt = kind === "int" ? Number(currentValue) : 0;
+  const [prevCurrentValue, setPrevCurrentValue] = useState(currentValue);
   const [boolValue, setBoolValue] = useState(initialBool);
   const [intValue, setIntValue] = useState<number>(initialInt);
   const [changedBy, setChangedBy] = useState("");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState<PendingSubmit | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+
+  if (currentValue !== prevCurrentValue) {
+    setPrevCurrentValue(currentValue);
+    setBoolValue(currentValue === "true");
+    if (kind === "int") setIntValue(Number(currentValue));
+  }
 
   useEffect(() => {
     setChangedBy(localStorage.getItem(LS_KEY) ?? "");
@@ -59,15 +72,26 @@ export function WritableSettingForm({
     effectiveSource === "env"
       ? "from env"
       : updatedAt
-        ? `set by ${updatedBy ?? "?"} · ${updatedAt}`
+        ? `set by ${updatedBy ?? "?"} · ${formatUtcTimestamp(updatedAt)}`
         : `set by ${updatedBy ?? "?"}`;
 
   function needsAcknowledge(nextValue: boolean | number): boolean {
+    if (settingKey === "live_kill_engaged") {
+      return nextValue === false && initialBool === true;
+    }
     if (kind === "bool") return nextValue === true && initialBool === false;
     return Number(nextValue) > initialInt;
   }
 
   function ackPayload(nextValue: boolean | number): PendingSubmit["modal"] {
+    if (settingKey === "live_kill_engaged") {
+      return {
+        variant: "red" as const,
+        title: "Clear system live kill switch?",
+        body: "This lifts the aggregate-drawdown circuit breaker so unhalted live strategies can submit orders again.",
+        acknowledgement: "I understand this clears the live kill switch",
+      };
+    }
     if (kind === "bool") {
       return {
         variant: "red" as const,
@@ -87,7 +111,8 @@ export function WritableSettingForm({
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
-    const nextValue: boolean | number = kind === "bool" ? boolValue : intValue;
+    const nextValue: boolean | number =
+      kind === "bool" ? boolValue : intValue;
     if (needsAcknowledge(nextValue)) {
       setPending({ value: nextValue, modal: ackPayload(nextValue) });
       return;
@@ -112,7 +137,10 @@ export function WritableSettingForm({
   }
 
   return (
-    <Card title={label} right={<span className="text-text-muted">{sourceBadge}</span>}>
+    <Card
+      title={label}
+      right={<span className="text-text-muted">{sourceBadge}</span>}
+    >
       {description && (
         <p className="text-sm text-text-muted mb-3">{description}</p>
       )}
@@ -130,9 +158,9 @@ export function WritableSettingForm({
               type="checkbox"
               checked={boolValue}
               onChange={(e) => setBoolValue(e.target.checked)}
-              aria-label="Enable live trading"
+              aria-label={checkboxLabel ?? "Enable live trading"}
             />
-            Enable
+            {checkboxLabel ?? "Enable"}
           </label>
         ) : (
           <div>

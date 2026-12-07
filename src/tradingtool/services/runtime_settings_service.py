@@ -32,8 +32,11 @@ logger = logging.getLogger(__name__)
 
 LIVE_TRADING_ENABLED_KEY = "live_trading_enabled"
 MAX_LIVE_STRATEGIES_KEY = "system_max_live_strategies"
+LIVE_KILL_ENGAGED_KEY = "live_kill_engaged"
 
-WRITABLE_KEYS: frozenset[str] = frozenset({LIVE_TRADING_ENABLED_KEY, MAX_LIVE_STRATEGIES_KEY})
+WRITABLE_KEYS: frozenset[str] = frozenset(
+    {LIVE_TRADING_ENABLED_KEY, MAX_LIVE_STRATEGIES_KEY, LIVE_KILL_ENGAGED_KEY}
+)
 
 
 @dataclass(frozen=True)
@@ -53,13 +56,15 @@ def _unwrap_int(value: dict[str, Any]) -> int:
 def _wrap_value(key: str, value: Any) -> dict[str, Any]:
     if key == LIVE_TRADING_ENABLED_KEY:
         return {"enabled": bool(value)}
+    if key == LIVE_KILL_ENGAGED_KEY:
+        return {"engaged": bool(value)}
     if key == MAX_LIVE_STRATEGIES_KEY:
         return {"max": int(value)}
     raise ValueError(f"not_writable: {key}")
 
 
 def _validate_value_type(key: str, value: Any) -> None:
-    if key == LIVE_TRADING_ENABLED_KEY:
+    if key in (LIVE_TRADING_ENABLED_KEY, LIVE_KILL_ENGAGED_KEY):
         if not isinstance(value, bool):
             raise TypeError(f"{key} requires bool, got {type(value).__name__}")
         return
@@ -90,6 +95,21 @@ async def get_max_live_strategies(session: AsyncSession) -> int:
     if row is None:
         return get_settings().system_max_live_strategies
     return _unwrap_int(row.value)
+
+
+async def get_live_kill_engaged(session: AsyncSession) -> bool:
+    row = await _get_row(session, LIVE_KILL_ENGAGED_KEY)
+    if row is None:
+        return False
+    return bool(row.value.get("engaged", False))
+
+
+async def get_live_kill_reason(session: AsyncSession) -> str | None:
+    row = await _get_row(session, LIVE_KILL_ENGAGED_KEY)
+    if row is None or not row.value.get("engaged", False):
+        return None
+    reason = row.value.get("reason")
+    return str(reason) if reason else None
 
 
 async def get_effective_source(session: AsyncSession, key: str) -> str:

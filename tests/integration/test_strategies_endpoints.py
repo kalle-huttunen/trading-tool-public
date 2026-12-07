@@ -160,8 +160,62 @@ async def test_strategy_equity_overlay(db_session: AsyncSession) -> None:
         app.dependency_overrides.pop(get_session_dep, None)
     assert r.status_code == 200
     body = r.json()
+    assert body["mode"] == "live"
     assert len(body["live"]) == 2
     assert body["paper"] == []
+
+
+@pytest.mark.integration
+async def test_strategy_equity_overlay_for_paper_strategy_uses_paper_series(
+    db_session: AsyncSession,
+) -> None:
+    today = await _seed(db_session)
+    db_session.add(
+        _SnapRow(
+            strategy_name="alpha_paper_twin",
+            market_code="US",
+            mode="paper",
+            asof=today,
+            equity=Decimal("10100"),
+            cash=Decimal("100"),
+            pnl_day=Decimal("100"),
+            pnl_cumulative=Decimal("100"),
+            drawdown=Decimal("0"),
+            positions_snapshot={},
+        )
+    )
+    await db_session.flush()
+    app.dependency_overrides[get_session_dep] = _with(db_session)
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            r = await client.get("/strategies/alpha_paper_twin/equity")
+    finally:
+        app.dependency_overrides.pop(get_session_dep, None)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["mode"] == "paper"
+    assert body["live"] == []
+    assert len(body["paper"]) == 1
+
+
+@pytest.mark.integration
+async def test_strategy_drift_endpoint_returns_live_report(
+    db_session: AsyncSession,
+) -> None:
+    await _seed(db_session)
+    app.dependency_overrides[get_session_dep] = _with(db_session)
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            r = await client.get("/strategies/alpha/drift")
+    finally:
+        app.dependency_overrides.pop(get_session_dep, None)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["live_strategy_name"] == "alpha"
+    assert body["twin_strategy_name"] == "alpha_paper_twin"
+    assert "signal_match_pct" in body
 
 
 @pytest.mark.integration

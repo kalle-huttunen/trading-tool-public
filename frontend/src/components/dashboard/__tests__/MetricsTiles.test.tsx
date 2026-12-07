@@ -37,4 +37,11 @@ describe("MetricsTiles", () => {
     const hint = screen.getByText(/Live\s+€5,210\s+·\s+Paper\s+€3,221/);
     expect(hint).toBeInTheDocument();
   });
+
+  test("renders native USD currency and selected window labels", () => {
+    render(<MetricsTiles totals={TOTALS} currency="USD" windowDays={7} />);
+    expect(screen.getByText("$24,123")).toBeInTheDocument();
+    expect(screen.getByText("7-day P&L")).toBeInTheDocument();
+    expect(screen.getByText("Max drawdown (7d)")).toBeInTheDocument();
+  });
 });

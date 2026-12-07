@@ -18,7 +18,7 @@ The last three pages in the spec. Universe shows which tickers have been ingeste
 | `GET /universe/{market_code}/history` | `UniverseHistoryResponse` — `?limit=` (1..200, default 50), newest first |
 | `GET /markets` | `list[MarketRow]` joined with per-market last-ingest asof from `market_data_daily` |
 | `GET /settings` | `SettingsResponse` — per-row: `writable`, `effective_source` (`"env"` or `"system_settings"`), `updated_by`, `updated_at`; secrets show `••• set` / `(unset)` with `sensitive=true` |
-| `POST /settings/{key}` | Writable allowlist: `live_trading_enabled`, `system_max_live_strategies`. Body: `{value, changed_by, reason}`. 400 `not_writable` if key not in allowlist; 422 on type/length error; 200 with optional `warning` field when the new cap is below the current live-strategy count |
+| `POST /settings/{key}` | Writable allowlist: `live_trading_enabled`, `live_kill_engaged`, `system_max_live_strategies`. Body: `{value, changed_by, reason}`. 400 `not_writable` if key not in allowlist; 422 on type/length error; 200 with optional `warning` field when the new cap is below the current live-strategy count |
 | `GET /settings/history` | Query params: `?key=&limit=` (default 50, clamped to 200). Returns most-recent-first audit rows from `system_settings_history` |
 
 **runtime-settings-service seam:** the pre-trade gate (`execution_engine.py`), pre-open health check (`jobs/health.py`), and `/health` endpoint all consult `runtime_settings_service` when a DB session is available; they fall back to the env-cached value for legacy `session=None` callers. This means a DB write via POST /settings/{key} takes effect for all subsequent requests without a restart.
@@ -31,7 +31,7 @@ The last three pages in the spec. Universe shows which tickers have been ingeste
 |---|---|
 | `/universe` | Tabs per market (reuses Plan 10 `Tabs`); per-tab table of tickers with Remove button (disabled when `allow_remove=false`); Add Ticker modal; UniverseHistoryCard per market |
 | `/markets` | Plain registry table |
-| `/settings` | Coordinator with three sections: read-only env table (`SettingsReadOnlyTable`, `writable=false` rows), two writable forms (`WritableSettingForm` for `live_trading_enabled` + `system_max_live_strategies`), and two collapsible history cards (`SettingsHistoryCard`) |
+| `/settings` | Coordinator with read-only env table (`SettingsReadOnlyTable`, `writable=false` rows), writable forms (`WritableSettingForm` for `live_trading_enabled`, `live_kill_engaged`, and `system_max_live_strategies`), and collapsible history cards (`SettingsHistoryCard`) |
 
 ## 4. Test coverage
 

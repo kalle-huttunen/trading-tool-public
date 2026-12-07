@@ -309,10 +309,13 @@ async def _probe_broker(binding: str) -> tuple[bool, str]:
 async def _settings_view(session: AsyncSession) -> list[SettingValue]:
     s = get_settings()
     live = await runtime_settings.get_live_trading_enabled(session)
+    kill = await runtime_settings.get_live_kill_engaged(session)
     cap = await runtime_settings.get_max_live_strategies(session)
     live_source = await runtime_settings.get_effective_source(session, "live_trading_enabled")
+    kill_source = await runtime_settings.get_effective_source(session, "live_kill_engaged")
     cap_source = await runtime_settings.get_effective_source(session, "system_max_live_strategies")
     live_by, live_at = await runtime_settings.get_row_metadata(session, "live_trading_enabled")
+    kill_by, kill_at = await runtime_settings.get_row_metadata(session, "live_kill_engaged")
     cap_by, cap_at = await runtime_settings.get_row_metadata(session, "system_max_live_strategies")
     items: list[SettingValue] = [
         SettingValue(
@@ -322,6 +325,14 @@ async def _settings_view(session: AsyncSession) -> list[SettingValue]:
             effective_source=live_source,
             updated_by=live_by,
             updated_at=live_at,
+        ),
+        SettingValue(
+            key="live_kill_engaged",
+            value=str(kill).lower(),
+            writable=True,
+            effective_source=kill_source,
+            updated_by=kill_by,
+            updated_at=kill_at,
         ),
         SettingValue(
             key="system_max_live_strategies",

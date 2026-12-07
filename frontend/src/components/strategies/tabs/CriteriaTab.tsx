@@ -1,18 +1,13 @@
 import { Check, X } from "lucide-react";
 import { Card } from "../../Card";
 import { useStrategyCriteria } from "../../../api/hooks/useStrategyCriteria";
+import {
+  formatCriterionName,
+  formatCriterionValue,
+} from "../../../lib/format";
 
 interface CriteriaTabProps {
   name: string;
-}
-
-function formatActual(actual: number | null): string {
-  if (actual === null) return "—";
-  return Number(actual).toFixed(3);
-}
-
-function formatThreshold(t: number): string {
-  return Number(t).toFixed(3);
 }
 
 export function CriteriaTab({ name }: CriteriaTabProps) {
@@ -37,15 +32,28 @@ export function CriteriaTab({ name }: CriteriaTabProps) {
             className="flex items-start gap-3 rounded-md border border-border-subtle bg-surface-raised p-3"
           >
             {c.passed ? (
-              <Check size={18} className="mt-0.5 text-positive" />
+              <Check size={18} className="mt-0.5 text-positive shrink-0" />
             ) : (
-              <X size={18} className="mt-0.5 text-negative" />
+              <X size={18} className="mt-0.5 text-negative shrink-0" />
             )}
-            <div>
-              <p className="text-sm font-medium text-text">{c.name}</p>
-              <p className="text-xs text-text-muted">
-                actual {formatActual(c.actual)} · threshold{" "}
-                {formatThreshold(c.threshold)}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <p className="text-sm font-medium text-text">
+                  {formatCriterionName(c.name)}
+                </p>
+                <code className="text-xs font-mono text-text-faint">
+                  {c.name}
+                </code>
+              </div>
+              <p className="text-xs text-text-muted mt-0.5">
+                Actual:{" "}
+                <span className="text-text font-medium">
+                  {formatCriterionValue(c.name, c.actual)}
+                </span>{" "}
+                · Required:{" "}
+                <span className="text-text">
+                  {formatCriterionValue(c.name, c.threshold)}
+                </span>
                 {c.reason ? ` · ${c.reason}` : ""}
               </p>
             </div>

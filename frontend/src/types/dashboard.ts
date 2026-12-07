@@ -35,6 +35,8 @@ export interface StrategyCard {
   pnl_30d: string | null;
   drawdown: number | null;
   sparkline: number[];
+  is_paper_twin?: boolean;
+  halted_reason?: string | null;
 }
 
 export interface DashboardAlert {
@@ -47,6 +49,8 @@ export interface DashboardAlert {
 
 export interface DashboardSummary {
   asof: string;
+  window_days?: number;
+  currency?: string;
   fx_converted: boolean;
   totals: DashboardTotals;
   equity_curve: DashboardEquityPoint[];

@@ -18,8 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tradingtool.models import DailySnapshot as _SnapRow
+from tradingtool.models import Market as _MarketRow
 from tradingtool.models import NewsEvent as _NewsRow
 from tradingtool.models import Strategy as _StrategyRow
+from tradingtool.models import SystemSetting as _SettingRow
 from tradingtool.schemas.dashboard import (
     DashboardAlert,
     DashboardEquityPoint,
@@ -27,10 +29,11 @@ from tradingtool.schemas.dashboard import (
     DashboardTotals,
     StrategyCard,
 )
+from tradingtool.services.runtime_settings_service import get_live_kill_reason
 from tradingtool.services.system_kill_switch import (
-    LIVE_KILL_KEY,
     is_live_kill_engaged,
 )
+from tradingtool.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +103,7 @@ def build_strategy_cards(
     snapshots: Sequence[Any],
     asof: date,
     window_days: int = _WINDOW_DAYS,
+    halt_reasons: dict[str, str] | None = None,
 ) -> list[StrategyCard]:
     """One card per strategy, populated from the latest snapshot row in the window.
 
@@ -158,6 +162,8 @@ def build_strategy_cards(
                 pnl_30d=pnl_30d,
                 drawdown=drawdown,
                 sparkline=sparkline,
+                is_paper_twin=s.name.endswith("_paper_twin"),
+                halted_reason=(halt_reasons or {}).get(s.name) if s.status == "halted" else None,
             )
         )
     return cards
@@ -169,12 +175,13 @@ async def build_equity_curve(
     asof: date,
     window_days: int = _WINDOW_DAYS,
 ) -> list[DashboardEquityPoint]:
-    """Per-asof totals over the trailing window, split by mode."""
+    """Per-asof totals over the trailing window, split by mode (excluding _paper_twin shadows)."""
     window_start = asof - timedelta(days=window_days)
     stmt = (
         select(_SnapRow.asof, _SnapRow.mode, _SnapRow.equity, _SnapRow.cash)
         .where(_SnapRow.asof >= window_start)
         .where(_SnapRow.asof <= asof)
+        .where(_SnapRow.strategy_name.not_like("%_paper_twin"))
         .order_by(_SnapRow.asof)
     )
     rows = (await session.execute(stmt)).all()
@@ -201,16 +208,59 @@ async def build_equity_curve(
     ]
 
 
-async def build_alerts(*, session: AsyncSession) -> list[DashboardAlert]:
+async def _load_halt_reasons(session: AsyncSession) -> dict[str, str]:
+    rows = (
+        (await session.execute(select(_SettingRow).where(_SettingRow.key.like("halt_reason:%"))))
+        .scalars()
+        .all()
+    )
+    out: dict[str, str] = {}
+    for row in rows:
+        name = row.key.removeprefix("halt_reason:")
+        reason = row.value.get("reason")
+        if reason:
+            out[name] = str(reason)
+    return out
+
+
+def _resolve_unconverted_currency(
+    strategies: Sequence[_StrategyRow],
+    market_currencies: Sequence[str],
+    fallback: str,
+) -> str:
+    primary = [s.capital_currency for s in strategies if not s.name.endswith("_paper_twin")]
+    if primary:
+        counts: dict[str, int] = {}
+        for c in primary:
+            counts[c] = counts.get(c, 0) + 1
+        return max(counts.items(), key=lambda kv: kv[1])[0]
+    if market_currencies:
+        return market_currencies[0]
+    return fallback
+
+
+async def build_alerts(
+    *,
+    session: AsyncSession,
+    halt_reasons: dict[str, str] | None = None,
+) -> list[DashboardAlert]:
     """Current operational alerts — halted strategies + system kill switch
     + recent (last 24h) news-driven halts."""
     alerts: list[DashboardAlert] = []
+    reasons = halt_reasons if halt_reasons is not None else await _load_halt_reasons(session)
     if await is_live_kill_engaged(session=session):
+        kill_reason = await get_live_kill_reason(session)
+        detail = (
+            f"{kill_reason} Clear live_kill_engaged on the Settings page."
+            if kill_reason
+            else "Live orders are blocked. Clear live_kill_engaged on the Settings page."
+        )
         alerts.append(
             DashboardAlert(
                 kind="system_kill_engaged",
                 title="System live kill switch is engaged",
-                detail=f"Set system_settings.{LIVE_KILL_KEY} to clear.",
+                detail=detail,
+                url="/settings",
             )
         )
 
@@ -260,12 +310,15 @@ async def build_alerts(*, session: AsyncSession) -> list[DashboardAlert]:
     )
     halted = (await session.execute(halted_stmt)).scalars().all()
     for s in halted:
+        reason = reasons.get(s.name)
+        reason_suffix = f" ({reason})" if reason else ""
         alerts.append(
             DashboardAlert(
                 kind="strategy_halted",
                 title=f"Strategy halted: {s.name}",
-                detail=f"mode={s.mode}; clear via the Strategies page.",
+                detail=f"mode={s.mode}{reason_suffix}; inspect or unhalt on the strategy page.",
                 strategy_name=s.name,
+                url=f"/strategies/{s.name}",
             )
         )
     return alerts
@@ -285,6 +338,16 @@ async def get_dashboard_summary(
 
     strategies_stmt = select(_StrategyRow).order_by(_StrategyRow.name)
     strategies = list((await session.execute(strategies_stmt)).scalars().all())
+    market_currencies = list(
+        (await session.execute(select(_MarketRow.currency).order_by(_MarketRow.code)))
+        .scalars()
+        .all()
+    )
+    currency = _resolve_unconverted_currency(
+        strategies,
+        market_currencies,
+        get_settings().reporting_currency,
+    )
 
     snap_stmt = (
         select(_SnapRow)
@@ -293,12 +356,21 @@ async def get_dashboard_summary(
         .order_by(_SnapRow.asof)
     )
     snapshots = list((await session.execute(snap_stmt)).scalars().all())
-    cards = build_strategy_cards(strategies=strategies, snapshots=snapshots, asof=today)
+    halt_reasons = await _load_halt_reasons(session)
+    cards = build_strategy_cards(
+        strategies=strategies,
+        snapshots=snapshots,
+        asof=today,
+        window_days=window_days,
+        halt_reasons=halt_reasons,
+    )
 
-    alerts = await build_alerts(session=session)
+    alerts = await build_alerts(session=session, halt_reasons=halt_reasons)
 
     return DashboardSummary(
         asof=today,
+        window_days=window_days,
+        currency=currency,
         fx_converted=False,
         totals=totals,
         equity_curve=equity_curve,

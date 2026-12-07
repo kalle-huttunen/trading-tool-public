@@ -11,42 +11,70 @@ interface PromoteModalProps {
 
 const OPERATOR = "ui-operator";
 
+function defaultCapital(candidate: PromotionCandidate | null): string {
+  if (!candidate) return "5000";
+  const n = Number(candidate.capital_allocated);
+  if (Number.isFinite(n) && n > 0) return String(Math.round(n));
+  return "5000";
+}
+
 export function PromoteModal({ candidate, onClose }: PromoteModalProps) {
   const promote = usePromote(candidate?.name ?? "");
+  const [prevCandidateName, setPrevCandidateName] = useState<string | null>(
+    null,
+  );
   const [capital, setCapital] = useState("5000");
   const [force, setForce] = useState(false);
 
+  const currentName = candidate?.name ?? null;
+  if (currentName !== prevCandidateName) {
+    setPrevCandidateName(currentName);
+    setCapital(defaultCapital(candidate));
+    setForce(false);
+  }
+
+  function handleClose() {
+    setForce(false);
+    promote.reset();
+    onClose();
+  }
+
   if (!candidate) {
     return (
-      <Modal open={false} onClose={onClose} title="">
+      <Modal open={false} onClose={handleClose} title="">
         <div />
       </Modal>
     );
   }
 
   const passing = candidate.criteria.all_passed;
+  const currency = candidate.capital_currency || "USD";
+  const capitalNum = Number(capital);
+  const validCapital = Number.isFinite(capitalNum) && capitalNum > 0;
 
   return (
     <Modal
       open={true}
-      onClose={onClose}
+      onClose={handleClose}
       title={`Promote ${candidate.name} to live`}
       footer={
         <>
           <Button
             variant="secondary"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={promote.isPending}
           >
             Cancel
           </Button>
           <Button
             variant={force && !passing ? "danger" : "primary"}
-            disabled={promote.isPending || !capital || (!passing && !force)}
+            disabled={
+              promote.isPending || !validCapital || (!passing && !force)
+            }
             onClick={() =>
               promote.mutate(
                 { capital_eur: capital, by: OPERATOR, force },
-                { onSuccess: onClose },
+                { onSuccess: handleClose },
               )
             }
           >
@@ -60,22 +88,32 @@ export function PromoteModal({ candidate, onClose }: PromoteModalProps) {
       }
     >
       <p>
-        This will flip <span className="text-text">{candidate.name}</span> to{" "}
-        <span className="text-accent">live</span> mode and spawn a paper twin
-        to keep shadowing the strategy. The action is audited.
+        This switches{" "}
+        <span className="text-text font-medium">{candidate.name}</span> to{" "}
+        <span className="text-accent font-medium">live</span> mode and spawns a
+        shadow paper twin to track execution drift. The promotion is recorded in
+        the audit log.
       </p>
       <label className="block mt-3">
-        <span className="text-text-muted text-sm">Capital (EUR)</span>
+        <span className="text-text-muted text-sm">
+          Allocated live capital ({currency})
+        </span>
         <input
           value={capital}
           onChange={(e) => setCapital(e.target.value)}
           className="mt-1 w-full rounded-md border border-border-subtle bg-surface-raised px-3 py-2 text-text"
           type="number"
-          min="0"
+          min="1"
+          step="100"
         />
       </label>
+      {!validCapital && capital.length > 0 ? (
+        <p className="text-xs text-negative mt-1">
+          Allocated capital must be greater than zero.
+        </p>
+      ) : null}
       {!passing ? (
-        <label className="mt-3 flex items-start gap-2 text-sm">
+        <label className="mt-3 flex items-start gap-2 text-sm cursor-pointer">
           <input
             type="checkbox"
             checked={force}

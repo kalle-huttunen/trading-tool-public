@@ -10,7 +10,6 @@ export function HealthPill() {
   return (
     <Badge variant={variant}>
       API: {data.status} · DB: {dbOk ? "ok" : "down"}
-      {data.live_trading_enabled ? " · LIVE" : ""}
     </Badge>
   );
 }

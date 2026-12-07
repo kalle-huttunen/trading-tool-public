@@ -89,6 +89,20 @@ async def engage_live_kill_switch(*, session: AsyncSession, reason: str) -> None
     live_strategies = (await session.execute(live_stmt)).scalars().all()
     for s in live_strategies:
         s.status = "halted"
+        halt_stmt = pg_insert(_SettingRow).values(
+            key=f"halt_reason:{s.name}",
+            value={"reason": f"system kill switch: {reason}", "by": "system"},
+            updated_by="system",
+        )
+        halt_stmt = halt_stmt.on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "value": halt_stmt.excluded.value,
+                "updated_at": datetime.now(UTC),
+                "updated_by": "system",
+            },
+        )
+        await session.execute(halt_stmt)
     await session.flush()
     from tradingtool.services import realtime_bus as _rb
 

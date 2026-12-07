@@ -31,7 +31,7 @@ Cash fields (`DashboardEquityPoint.cash_{live,paper}`, `DashboardTotals.total_ca
 
 Decimal fields cross the wire as strings (Pydantic default for `Decimal`); the frontend keeps them as strings until the format helpers in `frontend/src/lib/format.ts` render them.
 
-`fx_converted` is `false` for v1 — per-mode equity sums are accumulated as-is, no FX rate applied. The Equity Curve card header shows "no FX" to keep this honest.
+`fx_converted` is `false` for v1: per-mode equity sums are accumulated in native strategy currency (`currency` field on `DashboardSummary`, defaulting to `USD` for US strategies) without FX conversion, and `_paper_twin` shadow strategies are excluded from aggregate paper totals and subordinated under their live parent cards. The Equity Curve card header labels native unconverted totals explicitly.
 
 Cash totals carry the same "no FX" caveat as equity totals — per-strategy currencies are summed unconverted. Per-strategy cash on `StrategyCard.cash` renders in `strategy.capital_currency` natively.
 

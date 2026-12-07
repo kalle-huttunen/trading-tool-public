@@ -45,7 +45,7 @@ async def test_dashboard_summary_aggregates_live_and_paper(
             mode="live",
             status="enabled",
             capital_allocated=Decimal("10000"),
-            capital_currency="EUR",
+            capital_currency="USD",
             config={},
             promotion_criteria={},
         )
@@ -57,7 +57,19 @@ async def test_dashboard_summary_aggregates_live_and_paper(
             mode="paper",
             status="enabled",
             capital_allocated=Decimal("10000"),
-            capital_currency="EUR",
+            capital_currency="USD",
+            config={},
+            promotion_criteria={},
+        )
+    )
+    db_session.add(
+        _StrategyRow(
+            name="beta",
+            markets=["US"],
+            mode="paper",
+            status="enabled",
+            capital_allocated=Decimal("5000"),
+            capital_currency="USD",
             config={},
             promotion_criteria={},
         )
@@ -85,6 +97,20 @@ async def test_dashboard_summary_aggregates_live_and_paper(
         db_session.add(
             _SnapRow(
                 strategy_name="alpha_paper_twin",
+                market_code="US",
+                mode="paper",
+                asof=d,
+                equity=Decimal("10480"),
+                cash=Decimal("4080"),
+                pnl_day=Decimal("0"),
+                pnl_cumulative=Decimal("0"),
+                drawdown=Decimal("0"),
+                positions_snapshot={},
+            )
+        )
+        db_session.add(
+            _SnapRow(
+                strategy_name="beta",
                 market_code="US",
                 mode="paper",
                 asof=d,
@@ -132,8 +158,10 @@ async def test_dashboard_summary_aggregates_live_and_paper(
     assert response.status_code == 200
     body = response.json()
     assert body["fx_converted"] is False
+    assert body["currency"] == "USD"
     assert len(body["equity_curve"]) == 2
-    assert len(body["strategies"]) == 2
+    assert len(body["strategies"]) == 3
+    # _paper_twin shadow equity ($10,480) is excluded from aggregate paper totals.
     assert Decimal(body["totals"]["total_equity_live"]) == Decimal("10500")
     assert Decimal(body["totals"]["total_equity_paper"]) == Decimal("5300")
     assert Decimal(body["totals"]["pnl_today_live"]) == Decimal("500")
@@ -142,9 +170,10 @@ async def test_dashboard_summary_aggregates_live_and_paper(
     assert Decimal(body["totals"]["total_cash"]) == Decimal("6300")
     # Per-strategy cash flows from the same snapshot row that supplies equity.
     strategies_by_name = {s["name"]: s for s in body["strategies"]}
-    assert strategies_by_name  # at least one strategy with a snapshot
+    assert strategies_by_name["alpha_paper_twin"]["is_paper_twin"] is True
+    assert strategies_by_name["alpha"]["is_paper_twin"] is False
     for name, s in strategies_by_name.items():
-        snap_cash = "4100" if s["mode"] == "live" else "2200"
+        snap_cash = "4100" if name == "alpha" else "4080" if name == "alpha_paper_twin" else "2200"
         if s["equity"] is not None:
             assert s["cash"] is not None, f"{name} has equity but no cash"
             assert Decimal(s["cash"]) == Decimal(snap_cash)

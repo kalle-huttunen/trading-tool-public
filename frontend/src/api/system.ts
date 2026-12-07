@@ -19,6 +19,7 @@ export async function fetchSettings(): Promise<SettingsResponse> {
 
 export const WRITABLE_SETTING_KEYS = [
   "live_trading_enabled",
+  "live_kill_engaged",
   "system_max_live_strategies",
 ] as const;
 export type WritableSettingKey = (typeof WRITABLE_SETTING_KEYS)[number];

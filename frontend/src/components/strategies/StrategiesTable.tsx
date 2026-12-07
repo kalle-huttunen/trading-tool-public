@@ -4,7 +4,14 @@ import { Link } from "react-router-dom";
 import type { StrategyListItem } from "../../types/strategies";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { formatMoney, formatPct, formatSignedMoney } from "../../lib/format";
+import { Modal } from "../Modal";
+import {
+  formatMoney,
+  formatPct,
+  formatSignedMoney,
+  formatUtcTimestamp,
+  pnlToneClass,
+} from "../../lib/format";
 import {
   useHaltStrategy,
   useUnhaltStrategy,
@@ -25,7 +32,8 @@ interface StrategiesTableProps {
   strategies: StrategyListItem[];
 }
 
-function modeBadge(mode: "live" | "paper") {
+function modeBadge(mode: "live" | "paper", isTwin: boolean) {
+  if (isTwin) return <Badge variant="neutral">shadow twin</Badge>;
   return mode === "live" ? (
     <Badge variant="ok">live</Badge>
   ) : (
@@ -33,8 +41,17 @@ function modeBadge(mode: "live" | "paper") {
   );
 }
 
-function statusBadge(status: "enabled" | "halted" | "draft") {
-  if (status === "halted") return <Badge variant="error">halted</Badge>;
+function statusBadge(
+  status: "enabled" | "halted" | "draft",
+  reason?: string | null,
+) {
+  if (status === "halted") {
+    return (
+      <span title={reason ? `Halted: ${reason}` : "Halted"}>
+        <Badge variant="error">halted</Badge>
+      </span>
+    );
+  }
   if (status === "draft") return <Badge variant="warn">draft</Badge>;
   return <Badge variant="neutral">enabled</Badge>;
 }
@@ -44,20 +61,15 @@ function formatSharpe(v: number | null): string {
   return v.toFixed(2);
 }
 
-function formatLastSignal(at: string | null): string {
-  if (!at) return "never";
-  return new Date(at).toISOString().replace("T", " ").slice(0, 16);
-}
-
-function cmp(a: string | number | null, b: string | number | null): number {
-  if (a === null && b === null) return 0;
-  if (a === null) return -1;
-  if (b === null) return 1;
+function compareNonNull(a: string | number, b: string | number): number {
   if (typeof a === "number" && typeof b === "number") return a - b;
   return String(a).localeCompare(String(b));
 }
 
-function sortKeyValue(s: StrategyListItem, key: SortKey): string | number | null {
+function sortKeyValue(
+  s: StrategyListItem,
+  key: SortKey,
+): string | number | null {
   switch (key) {
     case "name":
       return s.name;
@@ -66,11 +78,11 @@ function sortKeyValue(s: StrategyListItem, key: SortKey): string | number | null
     case "status":
       return s.status;
     case "equity":
-      return s.equity ? Number(s.equity) : null;
+      return s.equity !== null ? Number(s.equity) : null;
     case "pnl_today":
-      return s.pnl_today ? Number(s.pnl_today) : null;
+      return s.pnl_today !== null ? Number(s.pnl_today) : null;
     case "pnl_all_time":
-      return s.pnl_all_time ? Number(s.pnl_all_time) : null;
+      return s.pnl_all_time !== null ? Number(s.pnl_all_time) : null;
     case "sharpe":
       return s.sharpe;
     case "max_drawdown":
@@ -83,41 +95,94 @@ function sortKeyValue(s: StrategyListItem, key: SortKey): string | number | null
 function InlineHaltButton({ s }: { s: StrategyListItem }) {
   const halt = useHaltStrategy(s.name);
   const unhalt = useUnhaltStrategy(s.name);
+  const [confirmUnhalt, setConfirmUnhalt] = useState(false);
+  const err = (halt.error ?? unhalt.error) as Error | null;
+
   if (s.status === "halted") {
     return (
-      <Button
-        variant="secondary"
-        disabled={unhalt.isPending}
-        onClick={(e) => {
-          e.stopPropagation();
-          unhalt.mutate({ by: "ui-operator" });
-        }}
-        className="px-2 py-1 text-xs"
-        data-testid={`unhalt-button-${s.name}`}
-      >
-        {unhalt.isPending ? "…" : "Unhalt"}
-      </Button>
+      <div className="inline-flex flex-col items-end gap-1">
+        <Button
+          variant="secondary"
+          disabled={unhalt.isPending}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (s.mode === "live") {
+              setConfirmUnhalt(true);
+            } else {
+              unhalt.mutate({ by: "ui-operator" });
+            }
+          }}
+          className="px-2 py-1 text-xs"
+          data-testid={`unhalt-button-${s.name}`}
+        >
+          {unhalt.isPending ? "…" : "Unhalt"}
+        </Button>
+        {err ? <span className="text-xs text-negative">{err.message}</span> : null}
+        <Modal
+          open={confirmUnhalt}
+          onClose={() => setConfirmUnhalt(false)}
+          title={`Resume live strategy ${s.name}?`}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmUnhalt(false)}
+                disabled={unhalt.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="warning"
+                disabled={unhalt.isPending}
+                onClick={() =>
+                  unhalt.mutate(
+                    { by: "ui-operator" },
+                    { onSuccess: () => setConfirmUnhalt(false) },
+                  )
+                }
+              >
+                {unhalt.isPending ? "Resuming…" : "Confirm unhalt"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-text">
+            This strategy runs in <strong className="text-accent">live</strong>{" "}
+            mode and will resume order evaluation on the next scheduled tick.
+          </p>
+          {s.halted_reason ? (
+            <p className="mt-2 rounded border border-border-subtle bg-surface-raised p-2 text-xs text-warning">
+              Halt reason: {s.halted_reason}
+            </p>
+          ) : null}
+        </Modal>
+      </div>
     );
   }
   return (
-    <Button
-      variant="danger"
-      disabled={halt.isPending}
-      onClick={(e) => {
-        e.stopPropagation();
-        halt.mutate({ reason: "halted from registry", by: "ui-operator" });
-      }}
-      className="px-2 py-1 text-xs"
-      data-testid={`halt-button-${s.name}`}
-    >
-      {halt.isPending ? "…" : "Halt"}
-    </Button>
+    <div className="inline-flex flex-col items-end gap-1">
+      <Button
+        variant="danger"
+        disabled={halt.isPending}
+        onClick={(e) => {
+          e.stopPropagation();
+          halt.mutate({ reason: "halted from registry", by: "ui-operator" });
+        }}
+        className="px-2 py-1 text-xs"
+        data-testid={`halt-button-${s.name}`}
+      >
+        {halt.isPending ? "…" : "Halt"}
+      </Button>
+      {err ? <span className="text-xs text-negative">{err.message}</span> : null}
+    </div>
   );
 }
 
 function SortIcon({ active, dir }: { active: boolean; dir: "asc" | "desc" }) {
-  if (!active) return <ArrowUpDown size={12} className="inline ml-1 opacity-50" />;
-  if (dir === "asc") return <ArrowUp size={12} className="inline ml-1 text-accent" />;
+  if (!active)
+    return <ArrowUpDown size={12} className="inline ml-1 opacity-50" />;
+  if (dir === "asc")
+    return <ArrowUp size={12} className="inline ml-1 text-accent" />;
   return <ArrowDown size={12} className="inline ml-1 text-accent" />;
 }
 
@@ -128,7 +193,13 @@ export function StrategiesTable({ strategies }: StrategiesTableProps) {
   const sorted = useMemo(() => {
     const out = [...strategies];
     out.sort((a, b) => {
-      const c = cmp(sortKeyValue(a, sortKey), sortKeyValue(b, sortKey));
+      const av = sortKeyValue(a, sortKey);
+      const bv = sortKeyValue(b, sortKey);
+      // Keep missing ("—") values at the bottom in both sort directions.
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      const c = compareNonNull(av, bv);
       return sortDir === "asc" ? c : -c;
     });
     return out;
@@ -136,27 +207,42 @@ export function StrategiesTable({ strategies }: StrategiesTableProps) {
 
   function header(label: string, key: SortKey, alignRight = false) {
     const active = sortKey === key;
+    const ariaSort = !active
+      ? "none"
+      : sortDir === "asc"
+        ? "ascending"
+        : "descending";
     return (
       <th
-        className={`px-3 py-2 font-medium cursor-pointer select-none ${alignRight ? "text-right" : "text-left"}`}
-        onClick={() => {
-          if (active) {
-            setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-          } else {
-            setSortKey(key);
-            setSortDir(alignRight ? "desc" : "asc");
-          }
-        }}
+        aria-sort={ariaSort}
+        className={`px-3 py-2 font-medium ${alignRight ? "text-right" : "text-left"}`}
       >
-        {label}
-        <SortIcon active={active} dir={sortDir} />
+        <button
+          type="button"
+          onClick={() => {
+            if (active) {
+              setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+            } else {
+              setSortKey(key);
+              setSortDir(alignRight ? "desc" : "asc");
+            }
+          }}
+          className={`inline-flex items-center hover:text-text select-none ${
+            alignRight ? "justify-end" : "justify-start"
+          }`}
+        >
+          <span>{label}</span>
+          <SortIcon active={active} dir={sortDir} />
+        </button>
       </th>
     );
   }
 
   if (strategies.length === 0) {
     return (
-      <p className="text-text-muted text-sm">No strategies match the filters.</p>
+      <p className="text-text-muted text-sm">
+        No strategies match the filters.
+      </p>
     );
   }
   return (
@@ -179,45 +265,61 @@ export function StrategiesTable({ strategies }: StrategiesTableProps) {
           </tr>
         </thead>
         <tbody>
-          {sorted.map((s) => (
-            <tr key={s.name} className="border-t border-border-subtle">
-              <td className="px-3 py-2">
-                <Link
-                  to={`/strategies/${encodeURIComponent(s.name)}`}
-                  className="text-text hover:text-accent font-medium"
+          {sorted.map((s) => {
+            const isTwin =
+              Boolean(s.is_paper_twin) || s.name.endsWith("_paper_twin");
+            return (
+              <tr key={s.name} className="border-t border-border-subtle">
+                <td className="px-3 py-2">
+                  <Link
+                    to={`/strategies/${encodeURIComponent(s.name)}`}
+                    className={`hover:text-accent font-medium ${
+                      isTwin ? "text-text-muted pl-3" : "text-text"
+                    }`}
+                  >
+                    {s.name}
+                  </Link>
+                </td>
+                <td className="px-3 py-2">{modeBadge(s.mode, isTwin)}</td>
+                <td className="px-3 py-2">
+                  {statusBadge(s.status, s.halted_reason)}
+                </td>
+                <td className="px-3 py-2 text-text-muted">
+                  {s.markets.join(", ") || "—"}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {formatMoney(s.capital_allocated, s.capital_currency)}
+                </td>
+                <td className="px-3 py-2 text-right font-medium">
+                  {formatMoney(s.equity, s.capital_currency)}
+                </td>
+                <td className={`px-3 py-2 text-right ${pnlToneClass(s.pnl_today)}`}>
+                  {formatSignedMoney(s.pnl_today, s.capital_currency)}
+                </td>
+                <td
+                  className={`px-3 py-2 text-right ${pnlToneClass(s.pnl_all_time)}`}
                 >
-                  {s.name}
-                </Link>
-              </td>
-              <td className="px-3 py-2">{modeBadge(s.mode)}</td>
-              <td className="px-3 py-2">{statusBadge(s.status)}</td>
-              <td className="px-3 py-2 text-text-muted">
-                {s.markets.join(", ") || "—"}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {formatMoney(s.capital_allocated, s.capital_currency)}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {formatMoney(s.equity, s.capital_currency)}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {formatSignedMoney(s.pnl_today, s.capital_currency)}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {formatSignedMoney(s.pnl_all_time, s.capital_currency)}
-              </td>
-              <td className="px-3 py-2 text-right">{formatSharpe(s.sharpe)}</td>
-              <td className="px-3 py-2 text-right">
-                {formatPct(s.max_drawdown)}
-              </td>
-              <td className="px-3 py-2 text-text-muted">
-                {formatLastSignal(s.last_signal_at)}
-              </td>
-              <td className="px-3 py-2 text-right">
-                <InlineHaltButton s={s} />
-              </td>
-            </tr>
-          ))}
+                  {formatSignedMoney(s.pnl_all_time, s.capital_currency)}
+                </td>
+                <td className="px-3 py-2 text-right">{formatSharpe(s.sharpe)}</td>
+                <td
+                  className={`px-3 py-2 text-right ${
+                    s.max_drawdown !== null && s.max_drawdown < -0.05
+                      ? "text-negative"
+                      : "text-text"
+                  }`}
+                >
+                  {formatPct(s.max_drawdown)}
+                </td>
+                <td className="px-3 py-2 text-text-muted whitespace-nowrap">
+                  {formatUtcTimestamp(s.last_signal_at)}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <InlineHaltButton s={s} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

@@ -38,7 +38,7 @@ Cards (one per subsystem, 7-section template) populated as plans land:
 - [`cards/e2e-suite.md`](cards/e2e-suite.md) — Playwright e2e tests (local, Chromium, real backend + test DB)
 - [`cards/frontend-shell.md`](cards/frontend-shell.md) — Layout, routing, theme, API base, React Query (Plan 8 ✓)
 - [`cards/dashboard.md`](cards/dashboard.md) — /dashboard/summary aggregator + home-page widgets (Plan 9 ✓)
-- [`cards/strategies-page.md`](cards/strategies-page.md) — /strategies registry + 5-tab detail + halt/unhalt (Plan 10 ✓)
+- [`cards/strategies-page.md`](cards/strategies-page.md) — /strategies registry + 6-tab detail + halt/unhalt (Plan 10 ✓)
 - [`cards/promotion-center.md`](cards/promotion-center.md) — Promotion Center daily-driver UI (Plan 11 ✓)
 - [`cards/backtests-page.md`](cards/backtests-page.md) — Backtests history + detail + comparison + run form (Plan 12 ✓)
 - [`cards/cash-ledger.md`](cards/cash-ledger.md) — per-strategy cash mutation, reconciliation, lifecycle

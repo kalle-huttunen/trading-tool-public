@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Tabs } from "../components/Tabs";
 import { useMarkets } from "../api/hooks/useSystem";
@@ -12,25 +13,26 @@ function UniverseTable({ market }: { market: string }) {
   const [adding, setAdding] = useState(false);
 
   const addButton = (
-    <button
+    <Button
       type="button"
+      variant="primary"
       onClick={() => setAdding(true)}
-      className="px-3 py-1 rounded bg-accent text-bg text-xs font-medium"
+      className="px-2.5 py-1 text-xs"
     >
       Add ticker
-    </button>
+    </Button>
   );
 
   if (isLoading) {
     return (
-      <Card title={`Universe — ${market}`}>
+      <Card title={`Universe (${market})`}>
         <p className="text-text-muted text-sm">Loading…</p>
       </Card>
     );
   }
   if (isError || !data) {
     return (
-      <Card title={`Universe — ${market}`}>
+      <Card title={`Universe (${market})`}>
         <p className="text-text-muted text-sm">
           {(error as Error)?.message ?? "Unknown error"}
         </p>
@@ -40,10 +42,11 @@ function UniverseTable({ market }: { market: string }) {
 
   return (
     <>
-      <Card title={`Universe — ${market}`} right={addButton}>
+      <Card title={`Universe (${market})`} right={addButton}>
         {data.tickers.length === 0 ? (
           <p className="text-text-muted text-sm">
-            No tickers in this market's universe yet. Click <em>Add ticker</em> to start.
+            No tickers in this market&apos;s universe yet. Click{" "}
+            <em>Add ticker</em> to start.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -52,9 +55,11 @@ function UniverseTable({ market }: { market: string }) {
                 <tr>
                   <th className="text-left px-3 py-2 font-medium">Ticker</th>
                   <th className="text-right px-3 py-2 font-medium">Bars</th>
-                  <th className="text-left px-3 py-2 font-medium">Last ingest</th>
+                  <th className="text-left px-3 py-2 font-medium">
+                    Last ingest
+                  </th>
                   <th className="text-left px-3 py-2 font-medium">Used by</th>
-                  <th className="text-right px-3 py-2 font-medium"></th>
+                  <th className="text-right px-3 py-2 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>

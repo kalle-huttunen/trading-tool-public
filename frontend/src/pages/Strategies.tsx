@@ -11,6 +11,7 @@ const INITIAL_FILTERS: FilterState = {
   mode: "all",
   status: "all",
   market: "all",
+  showTwins: false,
 };
 
 export default function Strategies() {
@@ -25,8 +26,18 @@ export default function Strategies() {
     return Array.from(set).sort();
   }, [data]);
 
+  const twinCount = useMemo(
+    () =>
+      (data ?? []).filter(
+        (s) => Boolean(s.is_paper_twin) || s.name.endsWith("_paper_twin"),
+      ).length,
+    [data],
+  );
+
   const filtered = useMemo(() => {
     return (data ?? []).filter((s) => {
+      const isTwin = Boolean(s.is_paper_twin) || s.name.endsWith("_paper_twin");
+      if (!filters.showTwins && isTwin) return false;
       if (filters.mode !== "all" && s.mode !== filters.mode) return false;
       if (filters.status !== "all" && s.status !== filters.status) return false;
       if (filters.market !== "all" && !s.markets.includes(filters.market))
@@ -63,6 +74,7 @@ export default function Strategies() {
         filters={filters}
         onChange={setFilters}
         markets={markets}
+        twinCount={twinCount}
       />
       <StrategiesTable strategies={filtered} />
     </div>

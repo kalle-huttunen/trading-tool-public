@@ -6,15 +6,16 @@
 
 ## 1. Purpose
 
-The Strategies page is the registry table — one row per strategy with mode / status / market(s) / capital / equity / P&L today / P&L all-time / Sharpe / max DD / last signal, filterable by mode, status, market. The Strategy Detail page is the deep-dive: a header with mode/status badges + halt-or-unhalt button, then five tabs.
+The Strategies page is the registry table: one row per strategy with mode, status, market(s), capital, equity, P&L today, P&L all-time, Sharpe, max DD, and last signal, filterable by mode, status, market, and shadow-twin visibility. The Strategy Detail page provides a KPI summary strip, halt/unhalt and demote actions, and six URL-synced tabs (`Performance`, `Positions`, `Activity`, `Criteria`, `Config`, `Quarantines`).
 
 | Tab | Source |
 |---|---|
-| Performance | `/strategies/{name}/equity` — live + paper-twin overlay |
-| Positions | `/strategies/{name}/positions` |
-| Activity | `/strategies/{name}/activity` — signals + orders + fills merged + sorted |
-| Criteria | `/strategies/{name}/criteria` — reuses Plan 7 `evaluate_promotion_criteria` |
-| Config | `/strategies/{name}` config + promotion_criteria JSON |
+| Performance | `/strategies/{name}/equity` (mode-aware paper or live-vs-twin overlay) + `/strategies/{name}/drift` (live drift KPIs) |
+| Positions | `/strategies/{name}/positions` (cent-accurate prices, unrealized P&L, portfolio weights, and cash/equity footer) |
+| Activity | `/strategies/{name}/activity` (signals, orders, and fills with kind filters) |
+| Criteria | `/strategies/{name}/criteria` (reuses Plan 7 `evaluate_promotion_criteria`) |
+| Config | `/strategies/{name}` config and promotion thresholds table |
+| Quarantines | `/strategies/{name}/quarantines` active per-ticker news quarantines |
 
 ## 2. API surface
 
@@ -22,7 +23,8 @@ The Strategies page is the registry table — one row per strategy with mode / s
 |---|---|
 | `GET /strategies` | `list[StrategyListItem]` |
 | `GET /strategies/{name}` | `StrategyDetail` (404 if missing) |
-| `GET /strategies/{name}/equity` | `StrategyEquityOverlay` |
+| `GET /strategies/{name}/equity` | `StrategyEquityOverlay` (`mode` + `live` + `paper`) |
+| `GET /strategies/{name}/drift` | `StrategyDriftResponse` (404 if missing, 409 if not live) |
 | `GET /strategies/{name}/positions` | `list[StrategyPositionRow]` |
 | `GET /strategies/{name}/activity` | `list[StrategyActivityItem]` (signals + orders + fills) |
 | `GET /strategies/{name}/criteria` | `StrategyCriteriaResponse` (404 if missing) |

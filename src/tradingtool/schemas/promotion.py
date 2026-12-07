@@ -32,6 +32,20 @@ class PromoteRequest(BaseModel):
     force: bool = False
 
 
+class DemoteRequest(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    by: str
+    reason: str
+    close_positions: bool = False
+
+
+class DemoteResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    positions_closed: int
+
+
 class PromotionLogEntry(BaseModel):
     model_config = ConfigDict(frozen=True)
 

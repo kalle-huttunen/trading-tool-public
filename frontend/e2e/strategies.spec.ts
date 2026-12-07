@@ -10,6 +10,10 @@ test("halt + unhalt round-trip on dual_momentum_weekly", async ({ page }) => {
   );
   if (await unhaltMaybe.count()) {
     await unhaltMaybe.click();
+    const confirmCleanup = page.getByRole("button", { name: /confirm unhalt/i });
+    if (await confirmCleanup.isVisible().catch(() => false)) {
+      await confirmCleanup.click();
+    }
     await expect(unhaltMaybe).not.toBeVisible({ timeout: 5_000 });
   }
 
@@ -23,10 +27,14 @@ test("halt + unhalt round-trip on dual_momentum_weekly", async ({ page }) => {
     timeout: 10_000,
   });
 
-  // Unhalt button is now visible (halt button is gone).
+  // Unhalt button is now visible (halt button is gone). Live strategies prompt for confirmation.
   await page
     .locator(`[data-testid="unhalt-button-dual_momentum_weekly"]`)
     .click();
+  const confirmUnhalt = page.getByRole("button", { name: /confirm unhalt/i });
+  if (await confirmUnhalt.isVisible().catch(() => false)) {
+    await confirmUnhalt.click();
+  }
 
   // halted badge disappears; enabled badge is back.
   await expect(page.getByText("halted", { exact: true })).not.toBeVisible({

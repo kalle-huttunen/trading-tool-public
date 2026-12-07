@@ -3,16 +3,17 @@ import type { PromotionCandidate } from "../../types/promotion";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { Card } from "../Card";
-import { formatMoney, formatSignedMoney } from "../../lib/format";
+import {
+  formatCriterionName,
+  formatCriterionValue,
+  formatMoney,
+  formatSignedMoney,
+  pnlToneClass,
+} from "../../lib/format";
 
 interface CandidateCardProps {
   candidate: PromotionCandidate;
   onPromote: (candidate: PromotionCandidate) => void;
-}
-
-function formatActual(actual: number | null): string {
-  if (actual === null) return "—";
-  return Number(actual).toFixed(3);
 }
 
 export function CandidateCard({ candidate, onPromote }: CandidateCardProps) {
@@ -21,7 +22,9 @@ export function CandidateCard({ candidate, onPromote }: CandidateCardProps) {
     <Card>
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h3 className="font-semibold text-text truncate">{candidate.name}</h3>
+          <h3 className="font-semibold text-text truncate" title={candidate.name}>
+            {candidate.name}
+          </h3>
           <Badge variant={passing ? "ok" : "warn"}>
             {passing ? "ready" : "not ready"}
           </Badge>
@@ -44,11 +47,11 @@ export function CandidateCard({ candidate, onPromote }: CandidateCardProps) {
           {formatMoney(candidate.capital_allocated, candidate.capital_currency)}
         </dd>
         <dt className="text-text-faint">P&amp;L 30d (paper)</dt>
-        <dd className="text-right text-text">
+        <dd className={`text-right ${pnlToneClass(candidate.pnl_30d)}`}>
           {formatSignedMoney(candidate.pnl_30d, candidate.capital_currency)}
         </dd>
         <dt className="text-text-faint">P&amp;L all-time (paper)</dt>
-        <dd className="text-right text-text">
+        <dd className={`text-right ${pnlToneClass(candidate.pnl_all_time)}`}>
           {formatSignedMoney(candidate.pnl_all_time, candidate.capital_currency)}
         </dd>
       </dl>
@@ -62,10 +65,10 @@ export function CandidateCard({ candidate, onPromote }: CandidateCardProps) {
               <X size={16} className="mt-0.5 text-negative flex-shrink-0" />
             )}
             <div className="flex-1 min-w-0">
-              <span className="text-text">{c.name}</span>
+              <span className="text-text">{formatCriterionName(c.name)}</span>
               <span className="text-text-faint text-xs ml-2">
-                actual {formatActual(c.actual)} · threshold{" "}
-                {Number(c.threshold).toFixed(3)}
+                actual {formatCriterionValue(c.name, c.actual)} · required{" "}
+                {formatCriterionValue(c.name, c.threshold)}
               </span>
               {c.reason ? (
                 <p className="text-xs text-text-faint mt-0.5">{c.reason}</p>

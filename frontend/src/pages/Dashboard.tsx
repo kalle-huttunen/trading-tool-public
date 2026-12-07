@@ -20,18 +20,20 @@ export default function Dashboard() {
   const rangeSelector = (
     <div
       role="tablist"
+      aria-label="Dashboard time window"
       className="inline-flex rounded-md border border-border-subtle bg-surface-raised text-xs"
     >
       {RANGES.map((r) => (
         <button
           key={r.days}
+          type="button"
           role="tab"
           aria-selected={days === r.days}
           onClick={() => setDays(r.days)}
           className={
             "px-3 py-1.5 first:rounded-l-md last:rounded-r-md transition-colors " +
             (days === r.days
-              ? "bg-accent text-accent-fg"
+              ? "bg-accent text-accent-fg font-medium"
               : "text-text-muted hover:text-text")
           }
         >
@@ -62,28 +64,51 @@ export default function Dashboard() {
     );
   }
 
+  const currency = data.currency ?? "USD";
+  const hasActiveAlerts = data.alerts.length > 0;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold text-text">Dashboard</h1>
         <div className="flex items-center gap-3">
           {rangeSelector}
           <span className="text-text-faint text-xs">As of {data.asof}</span>
         </div>
       </div>
-      <MetricsTiles totals={data.totals} />
+
+      {hasActiveAlerts ? (
+        <Card title={`Active alerts (${data.alerts.length})`}>
+          <AlertsList alerts={data.alerts} />
+        </Card>
+      ) : null}
+
+      <MetricsTiles
+        totals={data.totals}
+        currency={currency}
+        windowDays={days}
+      />
+
       <Card
         title={`Equity curve (${days} days)`}
-        right={data.fx_converted ? null : "no FX"}
+        right={
+          data.fx_converted
+            ? `${currency} (FX converted)`
+            : `${currency} (native, unconverted)`
+        }
       >
-        <EquityCurve points={data.equity_curve} />
+        <EquityCurve points={data.equity_curve} currency={currency} />
       </Card>
+
       <Card title="Strategies">
-        <StrategyCardGrid strategies={data.strategies} />
+        <StrategyCardGrid strategies={data.strategies} windowDays={days} />
       </Card>
-      <Card title="Alerts">
-        <AlertsList alerts={data.alerts} />
-      </Card>
+
+      {!hasActiveAlerts ? (
+        <Card title="Alerts">
+          <AlertsList alerts={data.alerts} />
+        </Card>
+      ) : null}
     </div>
   );
 }

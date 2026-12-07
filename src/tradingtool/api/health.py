@@ -23,6 +23,8 @@ SessionDep = Annotated[AsyncSession, Depends(get_session_dep)]
 class HealthResponse(BaseModel):
     status: str
     live_trading_enabled: bool
+    live_kill_engaged: bool = False
+    live_kill_reason: str | None = None
     reporting_currency: str
     database: str  # "ok" | "unreachable: <reason>"
 
@@ -44,12 +46,18 @@ async def health(session: SessionDep) -> HealthResponse:
     # a structured body instead of HTTP 500 (the readiness-probe contract).
     try:
         live = await runtime_settings_service.get_live_trading_enabled(session)
+        kill_engaged = await runtime_settings_service.get_live_kill_engaged(session)
+        kill_reason = await runtime_settings_service.get_live_kill_reason(session)
     except Exception:
         live = settings.live_trading_enabled
+        kill_engaged = False
+        kill_reason = None
 
     return HealthResponse(
         status="ok",
         live_trading_enabled=live,
+        live_kill_engaged=kill_engaged,
+        live_kill_reason=kill_reason,
         reporting_currency=settings.reporting_currency,
         database=db_status,
     )

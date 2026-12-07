@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 
@@ -45,6 +45,8 @@ const EVENT_HANDLERS: Record<
   system_kill_engaged: (_e, qc) => {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["health"] });
+    qc.invalidateQueries({ queryKey: ["settings"] });
+    qc.invalidateQueries({ queryKey: ["strategies"] });
   },
   setting_changed: (e, qc) => {
     qc.invalidateQueries({ queryKey: ["settings"] });
@@ -67,11 +69,21 @@ const EVENT_HANDLERS: Record<
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
+  const hadDisconnect = useRef(false);
 
   useEffect(() => {
     const es = new EventSource(`${API_BASE}/events`);
-    es.onopen = () => setStatus("open");
-    es.onerror = () => setStatus("closed");
+    es.onopen = () => {
+      setStatus("open");
+      if (hadDisconnect.current) {
+        hadDisconnect.current = false;
+        qc.invalidateQueries();
+      }
+    };
+    es.onerror = () => {
+      hadDisconnect.current = true;
+      setStatus("closed");
+    };
     es.onmessage = (msg) => {
       try {
         const event = JSON.parse(msg.data) as RealtimeEvent;

@@ -48,3 +48,8 @@ body,
 body {
   @apply bg-surface-sunken text-text font-sans antialiased;
 }
+
+table,
+dd {
+  font-variant-numeric: tabular-nums;
+}

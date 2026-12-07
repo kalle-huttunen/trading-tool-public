@@ -16,6 +16,16 @@ export interface PromoteRequest {
   force: boolean;
 }
 
+export interface DemoteRequest {
+  by: string;
+  reason: string;
+  close_positions?: boolean;
+}
+
+export interface DemoteResponse {
+  positions_closed: number;
+}
+
 export interface PromotionLogEntry {
   id: number;
   strategy_name: string;

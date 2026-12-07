@@ -55,6 +55,8 @@ class StrategyCard(BaseModel):
     pnl_30d: Decimal | None
     drawdown: float | None
     sparkline: list[float] = []
+    is_paper_twin: bool = False
+    halted_reason: str | None = None
 
 
 class DashboardAlert(BaseModel):
@@ -71,6 +73,8 @@ class DashboardSummary(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     asof: _date
+    window_days: int = 30
+    currency: str = "USD"
     fx_converted: bool
     totals: DashboardTotals
     equity_curve: list[DashboardEquityPoint]

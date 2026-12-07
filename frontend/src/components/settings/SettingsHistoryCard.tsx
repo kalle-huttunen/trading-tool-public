@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useSettingsHistory } from "../../api/hooks/useSystem";
 import { Card } from "../Card";
 import type { WritableSettingKey } from "../../api/system";
+import { formatUtcTimestamp } from "../../lib/format";
 
 type Props = {
   settingKey: WritableSettingKey;
@@ -12,6 +13,7 @@ type Props = {
 function fmtValue(v: Record<string, unknown> | null): string {
   if (v === null) return "—";
   if ("enabled" in v) return String(v.enabled);
+  if ("engaged" in v) return String(v.engaged);
   if ("max" in v) return String(v.max);
   return JSON.stringify(v);
 }
@@ -28,9 +30,9 @@ export function SettingsHistoryCard({ settingKey, label }: Props) {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between text-sm font-semibold text-text"
         aria-expanded={open}
-        aria-label={`${label} — history`}
+        aria-label={`${label}: history`}
       >
-        <span>{label} — history</span>
+        <span>{label}: history</span>
         <span aria-hidden="true" className="text-text-muted text-xs">
           {open ? "▾" : "▸"}
         </span>
@@ -44,7 +46,7 @@ export function SettingsHistoryCard({ settingKey, label }: Props) {
 
           {!query.isLoading && entries.length === 0 && (
             <p className="text-sm text-text-muted">
-              No changes yet — the value comes from the env default.
+              No changes yet. The value comes from the environment default.
             </p>
           )}
 
@@ -53,8 +55,12 @@ export function SettingsHistoryCard({ settingKey, label }: Props) {
               <table className="w-full text-xs text-text border-collapse">
                 <thead>
                   <tr className="border-b border-border-subtle text-text-muted">
-                    <th className="pb-1 pr-3 text-left font-medium">When (UTC)</th>
-                    <th className="pb-1 pr-3 text-left font-medium">Old → New</th>
+                    <th className="pb-1 pr-3 text-left font-medium">
+                      When (UTC)
+                    </th>
+                    <th className="pb-1 pr-3 text-left font-medium">
+                      Old → New
+                    </th>
                     <th className="pb-1 pr-3 text-left font-medium">By</th>
                     <th className="pb-1 text-left font-medium">Reason</th>
                   </tr>
@@ -66,7 +72,7 @@ export function SettingsHistoryCard({ settingKey, label }: Props) {
                       className="border-b border-border-subtle last:border-0"
                     >
                       <td className="py-1 pr-3 tabular-nums whitespace-nowrap">
-                        {e.changed_at}
+                        {formatUtcTimestamp(e.changed_at)}
                       </td>
                       <td className="py-1 pr-3 whitespace-nowrap">
                         {fmtValue(e.old_value)} → {fmtValue(e.new_value)}

@@ -1,13 +1,10 @@
 import type { PromotionLogEntry } from "../../types/promotion";
+import { Badge } from "../Badge";
 import { Card } from "../Card";
-import { formatMoney } from "../../lib/format";
+import { formatMoney, formatUtcTimestamp } from "../../lib/format";
 
 interface PromotionLogProps {
   entries: PromotionLogEntry[];
-}
-
-function formatAt(at: string): string {
-  return new Date(at).toISOString().replace("T", " ").slice(0, 16);
 }
 
 export function PromotionLog({ entries }: PromotionLogProps) {
@@ -24,9 +21,9 @@ export function PromotionLog({ entries }: PromotionLogProps) {
         <table className="min-w-full text-sm">
           <thead className="text-text-muted">
             <tr>
-              <th className="text-left px-3 py-2 font-medium">When</th>
+              <th className="text-left px-3 py-2 font-medium">When (UTC)</th>
               <th className="text-left px-3 py-2 font-medium">Strategy</th>
-              <th className="text-left px-3 py-2 font-medium">From → To</th>
+              <th className="text-left px-3 py-2 font-medium">Transition</th>
               <th className="text-right px-3 py-2 font-medium">Capital</th>
               <th className="text-left px-3 py-2 font-medium">By</th>
             </tr>
@@ -34,10 +31,16 @@ export function PromotionLog({ entries }: PromotionLogProps) {
           <tbody>
             {entries.map((e) => (
               <tr key={e.id} className="border-t border-border-subtle">
-                <td className="px-3 py-2 text-text-muted">{formatAt(e.at)}</td>
-                <td className="px-3 py-2 text-text">{e.strategy_name}</td>
-                <td className="px-3 py-2 text-text-muted">
-                  {e.from_mode} → {e.to_mode}
+                <td className="px-3 py-2 text-text-muted whitespace-nowrap">
+                  {formatUtcTimestamp(e.at)}
+                </td>
+                <td className="px-3 py-2 text-text font-medium">
+                  {e.strategy_name}
+                </td>
+                <td className="px-3 py-2">
+                  <Badge variant={e.to_mode === "live" ? "ok" : "warn"}>
+                    {e.from_mode} → {e.to_mode}
+                  </Badge>
                 </td>
                 <td className="px-3 py-2 text-right text-text">
                   {formatMoney(e.capital, e.capital_currency)}

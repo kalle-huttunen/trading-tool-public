@@ -8,7 +8,8 @@ function reachabilityBadge(
   reachable: boolean | null,
   status: string | null,
 ) {
-  if (reachable === null) return <span className="text-text-faint">—</span>;
+  if (reachable === null)
+    return <span className="text-text-faint text-xs">Not probed</span>;
   return (
     <Badge variant={reachable ? "ok" : "error"}>
       {reachable ? "reachable" : "down"}
@@ -19,7 +20,16 @@ function reachabilityBadge(
 
 export default function Markets() {
   const [probe, setProbe] = useState(false);
-  const { data, isLoading, isFetching, isError, error } = useMarkets(probe);
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useMarkets(probe);
+
+  function handleProbe() {
+    if (probe) {
+      void refetch();
+    } else {
+      setProbe(true);
+    }
+  }
 
   if (isLoading) {
     return (
@@ -48,7 +58,7 @@ export default function Markets() {
         <Button
           variant="secondary"
           disabled={isFetching}
-          onClick={() => setProbe(true)}
+          onClick={handleProbe}
         >
           {isFetching ? "Probing…" : "Probe brokers"}
         </Button>
@@ -63,7 +73,9 @@ export default function Markets() {
               <th className="text-left px-3 py-2 font-medium">Timezone</th>
               <th className="text-left px-3 py-2 font-medium">Broker</th>
               <th className="text-left px-3 py-2 font-medium">Last ingest</th>
-              <th className="text-right px-3 py-2 font-medium">FX → reporting</th>
+              <th className="text-right px-3 py-2 font-medium">
+                FX → reporting
+              </th>
               <th className="text-left px-3 py-2 font-medium">Reachability</th>
             </tr>
           </thead>
@@ -74,7 +86,9 @@ export default function Markets() {
                 <td className="px-3 py-2 text-text">{m.currency}</td>
                 <td className="px-3 py-2 text-text-muted">{m.calendar}</td>
                 <td className="px-3 py-2 text-text-muted">{m.timezone}</td>
-                <td className="px-3 py-2 text-text-muted">{m.broker_binding}</td>
+                <td className="px-3 py-2 text-text-muted">
+                  {m.broker_binding}
+                </td>
                 <td className="px-3 py-2 text-text-muted">
                   {m.last_ingest_at ?? "never"}
                 </td>

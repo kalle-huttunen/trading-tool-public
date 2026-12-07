@@ -4,12 +4,14 @@ export interface FilterState {
   mode: StrategyMode | "all";
   status: StrategyStatus | "all";
   market: string | "all";
+  showTwins: boolean;
 }
 
 interface StrategyFiltersProps {
   filters: FilterState;
   onChange: (next: FilterState) => void;
   markets: string[];
+  twinCount?: number;
 }
 
 interface SelectOption<T extends string> {
@@ -50,6 +52,7 @@ export function StrategyFilters({
   filters,
   onChange,
   markets,
+  twinCount = 0,
 }: StrategyFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -83,6 +86,18 @@ export function StrategyFilters({
         ]}
         onChange={(market) => onChange({ ...filters, market })}
       />
+      {twinCount > 0 ? (
+        <label className="flex items-center gap-2 text-sm text-text-muted cursor-pointer">
+          <input
+            type="checkbox"
+            checked={filters.showTwins}
+            onChange={(e) =>
+              onChange({ ...filters, showTwins: e.target.checked })
+            }
+          />
+          Show shadow paper twins ({twinCount})
+        </label>
+      ) : null}
     </div>
   );
 }

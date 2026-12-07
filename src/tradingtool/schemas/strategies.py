@@ -29,6 +29,8 @@ class StrategyListItem(BaseModel):
     sharpe: float | None
     max_drawdown: float | None
     last_signal_at: datetime | None
+    is_paper_twin: bool = False
+    halted_reason: str | None = None
 
 
 class StrategyDetail(BaseModel):
@@ -40,6 +42,16 @@ class StrategyDetail(BaseModel):
     markets: list[str]
     capital_allocated: Decimal
     capital_currency: str
+    cash_balance: Decimal | None = None
+    equity: Decimal | None = None
+    pnl_today: Decimal | None = None
+    pnl_all_time: Decimal | None = None
+    sharpe: float | None = None
+    max_drawdown: float | None = None
+    halted_reason: str | None = None
+    halted_by: str | None = None
+    halted_at: datetime | None = None
+    is_paper_twin: bool = False
     config: dict[str, Any]
     promotion_criteria: dict[str, Any]
     created_at: datetime
@@ -57,8 +69,20 @@ class StrategyEquityRow(BaseModel):
 class StrategyEquityOverlay(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    mode: StrategyMode = "live"
     live: list[StrategyEquityRow]
     paper: list[StrategyEquityRow]
+
+
+class StrategyDriftResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    live_strategy_name: str
+    twin_strategy_name: str
+    asof: _date
+    signal_match_pct: float
+    max_fill_price_diff_bps: float
+    pnl_gap_pct: float
 
 
 class StrategyPositionRow(BaseModel):

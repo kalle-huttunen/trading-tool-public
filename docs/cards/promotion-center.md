@@ -15,6 +15,7 @@ The daily-driver page. Paper strategies are listed with their `PromotionCriteria
 | `GET /promotion/candidates` | `list[PromotionCandidate]` — paper strategies (excluding `*_paper_twin`) with `StrategyCriteriaResponse` |
 | `GET /promotion/log` | `list[PromotionLogEntry]` — last 20 rows of `strategy_promotion_log` |
 | `POST /promotion/{name}` body=`{capital_eur, by, force}` | 204 / 422 (criteria not met) / 409 |
+| `POST /promotion/{name}/demote` body=`{by, reason, close_positions}` | `DemoteResponse` (`positions_closed`) / 409 |
 
 ## 3. Wiring + cache invalidation
 

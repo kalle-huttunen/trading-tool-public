@@ -3,6 +3,7 @@ import type {
   StrategyActivityItem,
   StrategyCriteriaResponse,
   StrategyDetail,
+  StrategyDriftResponse,
   StrategyEquityOverlay,
   StrategyListItem,
   StrategyPositionRow,
@@ -21,6 +22,14 @@ export async function fetchStrategyEquity(
 ): Promise<StrategyEquityOverlay> {
   return apiFetch<StrategyEquityOverlay>(
     `/strategies/${encodeURIComponent(name)}/equity`,
+  );
+}
+
+export async function fetchStrategyDrift(
+  name: string,
+): Promise<StrategyDriftResponse> {
+  return apiFetch<StrategyDriftResponse>(
+    `/strategies/${encodeURIComponent(name)}/drift`,
   );
 }
 

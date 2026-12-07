@@ -57,6 +57,17 @@ async def _run(*, session: AsyncSession, asof: date) -> int:
             or abs(report.pnl_gap_pct) > thresholds.max_pnl_gap_pct
         ):
             live.status = "halted"
+            from tradingtool.services.strategies_service import record_halt_reason
+
+            await record_halt_reason(
+                session,
+                strategy_name=live.name,
+                reason=(
+                    f"drift auto-halt (signal_match={report.signal_match_pct:.1%}, "
+                    f"pnl_gap={report.pnl_gap_pct:.1%})"
+                ),
+                by="drift_monitor",
+            )
             await session.flush()
             from tradingtool.services import realtime_bus as _rb
 
