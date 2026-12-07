@@ -71,7 +71,7 @@ Personal engineering project published for reference only. Nothing in this repos
 
 ## How it was built
 
-Built with Claude Code as the coding agent, working to architecture specs, risk-gate invariants, subsystem cards, and code reviews I wrote and approved.
+Built with AI coding agents, working to architecture specs, risk-gate invariants, subsystem cards, and code reviews I wrote and approved.
 
 ## This repository
 
